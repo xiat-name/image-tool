@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片处理工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; }
+        .app { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px 30px; border-radius: 12px; margin-bottom: 20px; }
+        header h1 { font-size: 24px; margin-bottom: 8px; }
+        header p { opacity: 0.9; font-size: 14px; }
+        .main { display: grid; grid-template-columns: 280px 1fr; gap: 20px; }
+        .sidebar { background: white; border-radius: 12px; padding: 20px; height: fit-content; max-height: calc(100vh - 180px); overflow-y: auto; }
+        .sidebar h3 { font-size: 15px; margin-bottom: 12px; color: #333; border-bottom: 2px solid #667eea; padding-bottom: 6px; }
+        .tool-group { margin-bottom: 12px; }
+        .tool-group label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+        .tool-group input[type="range"] { width: 100%; margin: 3px 0; }
+        .tool-group .value { font-size: 11px; color: #999; text-align: right; }
+        .btn { display: block; width: 100%; padding: 9px; border: none; border-radius: 8px; font-size: 13px; cursor: pointer; margin-bottom: 6px; transition: all 0.2s; }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-primary:hover { background: #5a6fd6; }
+        .btn-secondary { background: #f0f0f0; color: #333; }
+        .btn-secondary:hover { background: #e0e0e0; }
+        .btn-success { background: #52c41a; color: white; }
+        .btn-success:hover { background: #49b018; }
+        .btn-warning { background: #faad14; color: white; }
+        .btn-warning:hover { background: #e09d0c; }
+        .btn-danger { background: #ff4d4f; color: white; font-size: 12px; padding: 6px; }
+        .btn-danger:hover { background: #e63e40; }
+        .workspace { background: white; border-radius: 12px; padding: 20px; min-height: 600px; }
+        .upload-area { border: 2px dashed #d9d9d9; border-radius: 12px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-area:hover { border-color: #667eea; background: #f8f9ff; }
+        .upload-area.active { border-color: #667eea; background: #f0f2ff; }
+        .upload-area input { display: none; }
+        .upload-icon { font-size: 48px; margin-bottom: 10px; }
+        .upload-text { color: #666; font-size: 14px; }
+        .image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 15px; }
+        .image-card { background: #f8f9fa; border-radius: 8px; overflow: hidden; position: relative; cursor: pointer; border: 2px solid transparent; transition: all 0.2s; }
+        .image-card.selected { border-color: #667eea; }
+        .image-card.saved::after { content: '✓'; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; background: #52c41a; color: white; border-radius: 50%; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+        .image-card img { width: 100%; height: 90px; object-fit: cover; }
+        .image-card .info { padding: 5px 8px; font-size: 10px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .image-card .remove { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border: none; border-radius: 50%; background: rgba(0,0,0,0.5); color: white; cursor: pointer; font-size: 11px; display: none; }
+        .image-card:hover .remove { display: block; }
+        .preview-section { margin-top: 15px; display: none; }
+        .preview-section.active { display: block; }
+        .preview-wrapper { position: relative; display: inline-block; max-width: 100%; overflow: hidden; border-radius: 8px; border: 1px solid #eee; }
+        .preview-canvas { display: block; max-width: 100%; max-height: 500px; }
+        .watermark-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .watermark-item-drag { position: absolute; cursor: move; pointer-events: auto; border: 2px dashed transparent; transition: border-color 0.2s; }
+        .watermark-item-drag:hover { border-color: rgba(102,126,234,0.6); }
+        .watermark-item-drag.selected { border-color: #667eea; }
+        .watermark-item-drag img { pointer-events: none; display: block; width: 100%; height: 100%; }
+        .watermark-list { margin-top: 12px; }
+        .wm-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #f8f9fa; border-radius: 6px; margin-bottom: 4px; cursor: pointer; border: 1px solid transparent; }
+        .wm-item.selected { border-color: #667eea; background: #f0f2ff; }
+        .wm-item img { width: 32px; height: 32px; object-fit: contain; border-radius: 4px; border: 1px solid #eee; }
+        .wm-item .name { flex: 1; font-size: 11px; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .export-options { margin-top: 12px; padding: 12px; background: #f8f9fa; border-radius: 8px; }
+        .format-select { display: flex; gap: 6px; margin-bottom: 8px; }
+        .format-select button { flex: 1; padding: 6px; border: 1px solid #d9d9d9; background: white; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        .format-select button.active { border-color: #667eea; background: #f0f2ff; color: #667eea; }
+        .stats { display: flex; gap: 10px; margin-top: 12px; padding: 8px; background: #f0f2ff; border-radius: 8px; }
+        .stat { text-align: center; flex: 1; }
+        .stat .num { font-size: 18px; font-weight: bold; color: #667eea; }
+        .stat .label { font-size: 10px; color: #666; }
+        .loading { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .loading.active { display: flex; }
+        .loading-content { background: white; padding: 30px; border-radius: 12px; text-align: center; }
+        .spinner { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #667eea; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 10px 18px; background: #52c41a; color: white; border-radius: 8px; display: none; z-index: 1001; font-size: 13px; }
+        .toast.show { display: block; }
+        .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+        .tabs button { flex: 1; padding: 7px; border: none; background: #f0f0f0; border-radius: 6px; cursor: pointer; font-size: 12px; }
+        .tabs button.active { background: #667eea; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .aspect-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+        .aspect-btns button { padding: 6px; border: 1px solid #d9d9d9; background: white; border-radius: 4px; cursor: pointer; font-size: 11px; }
+        .aspect-btns button.active { border-color: #667eea; background: #f0f2ff; color: #667eea; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header>
+            <h1>🖼️ 图片处理工具</h1>
+            <p>批量图片处理 · 多水印叠加 · 一键导出</p>
+        </header>
+        
+        <div class="main">
+            <aside class="sidebar">
+                <div class="tabs">
+                    <button class="active" onclick="switchTab('edit',this)">编辑</button>
+                    <button onclick="switchTab('watermark',this)">水印</button>
+                    <button onclick="switchTab('export',this)">导出</button>
+                </div>
+                
+                <div id="tab-edit" class="tab-content active">
+                    <h3>🎨 图片调整</h3>
+                    <div class="tool-group">
+                        <label>亮度</label>
+                        <input type="range" id="brightness" min="-100" max="100" value="0">
+                        <div class="value"><span id="brightness-val">0</span>%</div>
+                    </div>
+                    <div class="tool-group">
+                        <label>对比度</label>
+                        <input type="range" id="contrast" min="-100" max="100" value="0">
+                        <div class="value"><span id="contrast-val">0</span>%</div>
+                    </div>
+                    <div class="tool-group">
+                        <label>饱和度</label>
+                        <input type="range" id="saturation" min="-100" max="100" value="0">
+                        <div class="value"><span id="saturation-val">0</span>%</div>
+                    </div>
+                    <div class="tool-group">
+                        <label>模糊</label>
+                        <input type="range" id="blur" min="0" max="20" value="0">
+                        <div class="value"><span id="blur-val">0</span>px</div>
+                    </div>
+                    
+                    <button class="btn btn-primary" onclick="autoEnhance()">✨ 一键美化</button>
+                    <button class="btn btn-secondary" onclick="resetFilters()">↺ 重置调整</button>
+                    
+                    <h3 style="margin-top: 15px;">✂️ 裁剪</h3>
+                    <div class="aspect-btns">
+                        <button onclick="setCrop('free',this)">自由</button>
+                        <button onclick="setCrop('1:1',this)">1:1</button>
+                        <button onclick="setCrop('4:3',this)">4:3</button>
+                        <button onclick="setCrop('16:9',this)">16:9</button>
+                        <button onclick="setCrop('3:4',this)">3:4</button>
+                        <button onclick="setCrop('9:16',this)">9:16</button>
+                    </div>
+                    <button class="btn btn-primary" onclick="applyCrop()" style="margin-top:8px">应用裁剪</button>
+                    
+                    <h3 style="margin-top: 15px;">💾 保存</h3>
+                    <button class="btn btn-success" onclick="saveCurrent()">💾 保存当前图片</button>
+                    <button class="btn btn-warning" onclick="applyFiltersToAll()">📋 应用滤镜到所有图片</button>
+                </div>
+                
+                <div id="tab-watermark" class="tab-content">
+                    <h3>🏷️ 水印图片</h3>
+                    <input type="file" id="logo-input" accept="image/*" multiple onchange="loadLogos()" style="display:none">
+                    <button class="btn btn-primary" onclick="document.getElementById('logo-input').click()">+ 添加水印图片</button>
+                    
+                    <div class="watermark-list" id="watermark-list"></div>
+                    
+                    <div id="wm-controls" style="display:none">
+                        <div class="tool-group" style="margin-top: 12px;">
+                            <label>选中水印大小</label>
+                            <input type="range" id="wm-size" min="5" max="100" value="30" oninput="updateSelectedWm()">
+                            <div class="value"><span id="wm-size-val">30</span>%</div>
+                        </div>
+                        <div class="tool-group">
+                            <label>透明度</label>
+                            <input type="range" id="wm-opacity" min="0" max="100" value="100" oninput="updateSelectedWm()">
+                            <div class="value"><span id="wm-opacity-val">100</span>%</div>
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-success" onclick="applyWmToAll()" style="margin-top:12px">📌 应用水印位置到所有图片</button>
+                    <p style="font-size:11px;color:#999;margin-top:8px">💡 拖拽调整水印位置，然后点击上方按钮应用到所有图片</p>
+                </div>
+                
+                <div id="tab-export" class="tab-content">
+                    <h3>📤 导出设置</h3>
+                    <div class="export-options">
+                        <div class="format-select">
+                            <button class="active" onclick="setFormat('jpeg',this)">JPEG</button>
+                            <button onclick="setFormat('png',this)">PNG</button>
+                            <button onclick="setFormat('webp',this)">WebP</button>
+                        </div>
+                        <div class="tool-group">
+                            <label>质量</label>
+                            <input type="range" id="quality" min="10" max="100" value="85">
+                            <div class="value"><span id="quality-val">85</span>%</div>
+                        </div>
+                        <div class="tool-group">
+                            <label>缩放</label>
+                            <select id="scale" style="width:100%;padding:6px;border:1px solid #d9d9d9;border-radius:4px;font-size:12px">
+                                <option value="1">原始 100%</option>
+                                <option value="0.75">75%</option>
+                                <option value="0.5" selected>50%</option>
+                                <option value="0.25">25%</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button class="btn btn-success" onclick="exportAll()">📦 批量导出所有</button>
+                    <button class="btn btn-primary" onclick="exportCurrent()">💾 导出当前图片</button>
+                    <div class="stats">
+                        <div class="stat"><div class="num" id="total-count">0</div><div class="label">总数</div></div>
+                        <div class="stat"><div class="num" id="saved-count">0</div><div class="label">已保存</div></div>
+                    </div>
+                </div>
+            </aside>
+            
+            <main class="workspace">
+                <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+                    <input type="file" id="file-input" multiple accept="image/*" onchange="handleFiles(event)">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">点击或拖拽图片到这里（支持多选）</div>
+                </div>
+                <div class="image-grid" id="image-grid"></div>
+                <div class="preview-section" id="preview-section">
+                    <div class="preview-wrapper" id="preview-wrapper">
+                        <canvas id="preview-canvas" class="preview-canvas"></canvas>
+                        <div class="watermark-overlay" id="watermark-overlay"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <div class="loading" id="loading"><div class="loading-content"><div class="spinner"></div><div>处理中...</div></div></div>
+    <div class="toast" id="toast"></div>
+    
+    <script>
+    let images = [];
+    let currentIdx = -1;
+    let watermarks = [];
+    let selectedWmId = null;
+    let exportFmt = 'jpeg';
+    let cropRatio = null;
+    let renderPending = false;
+    let wmConfig = {};
+    
+    function getWmSize(id) { return wmConfig[id]?.size ?? 30; }
+    function getWmOpacity(id) { return wmConfig[id]?.opacity ?? 100; }
+    
+    // 水印位置：用百分比存储（0-100），这样不同尺寸图片也能保持一致
+    function getWmPercentPos(wmId) {
+        if (currentIdx < 0) return { xPct: 5, yPct: 5 };
+        const im = images[currentIdx];
+        return im.wmPositions?.[wmId] ?? { xPct: 5, yPct: 5 };
+    }
+    
+    function setWmPercentPos(wmId, xPct, yPct) {
+        if (currentIdx < 0) return;
+        const im = images[currentIdx];
+        if (!im.wmPositions) im.wmPositions = {};
+        im.wmPositions[wmId] = { xPct, yPct };
+    }
+    
+    // 百分比转canvas像素坐标
+    function pctToCanvas(xPct, yPct, canvasW, canvasH) {
+        return { x: canvasW * xPct / 100, y: canvasH * yPct / 100 };
+    }
+    
+    // canvas像素坐标转百分比
+    function canvasToPct(x, y, canvasW, canvasH) {
+        return { xPct: x / canvasW * 100, yPct: y / canvasH * 100 };
+    }
+    
+    function getCurrentSettings() {
+        return {
+            brightness: +document.getElementById('brightness').value,
+            contrast: +document.getElementById('contrast').value,
+            saturation: +document.getElementById('saturation').value,
+            blur: +document.getElementById('blur').value,
+            crop: cropRatio
+        };
+    }
+    
+    function applySettings(s) {
+        document.getElementById('brightness').value = s.brightness || 0;
+        document.getElementById('contrast').value = s.contrast || 0;
+        document.getElementById('saturation').value = s.saturation || 0;
+        document.getElementById('blur').value = s.blur || 0;
+        ['brightness','contrast','saturation','blur'].forEach(id => {
+            document.getElementById(id+'-val').textContent = document.getElementById(id).value;
+        });
+        cropRatio = s.crop || null;
+        document.querySelectorAll('.aspect-btns button').forEach(b => {
+            b.classList.toggle('active', cropRatio && b.textContent === cropRatio);
+        });
+    }
+    
+    function handleFiles(e) {
+        Array.from(e.target.files).forEach(f => {
+            if (!f.type.startsWith('image/')) return;
+            const r = new FileReader();
+            r.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    images.push({
+                        id: Date.now() + Math.random(),
+                        name: f.name,
+                        img,
+                        saved: false,
+                        savedSrc: null,
+                        settings: { brightness:0, contrast:0, saturation:0, blur:0, crop:null },
+                        wmPositions: {}
+                    });
+                    renderGrid();
+                    if (images.length === 1) selectImage(0);
+                };
+                img.src = ev.target.result;
+            };
+            r.readAsDataURL(f);
+        });
+        e.target.value = '';
+    }
+    
+    const ua = document.getElementById('upload-area');
+    ua.addEventListener('dragover', e => { e.preventDefault(); ua.classList.add('active'); });
+    ua.addEventListener('dragleave', () => ua.classList.remove('active'));
+    ua.addEventListener('drop', e => {
+        e.preventDefault(); ua.classList.remove('active');
+        const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+        if (files.length) {
+            const dt = new DataTransfer();
+            files.forEach(f => dt.items.add(f));
+            const inp = document.getElementById('file-input');
+            inp.files = dt.files;
+            handleFiles({ target: inp });
+        }
+    });
+    
+    function renderGrid() {
+        document.getElementById('image-grid').innerHTML = images.map((im, i) => `
+            <div class="image-card ${i===currentIdx?'selected':''} ${im.saved?'saved':''}" onclick="selectImage(${i})">
+                <img src="${im.saved ? im.savedSrc : im.img.src}">
+                <div class="info">${im.name}</div>
+                <button class="remove" onclick="event.stopPropagation();removeImage(${i})">✕</button>
+            </div>
+        `).join('');
+        updateStats();
+    }
+    
+    function selectImage(i) {
+        if (currentIdx >= 0 && images[currentIdx]) {
+            images[currentIdx].settings = getCurrentSettings();
+        }
+        currentIdx = i;
+        applySettings(images[i].settings);
+        renderGrid();
+        requestRender();
+        document.getElementById('preview-section').classList.add('active');
+    }
+    
+    function removeImage(i) {
+        images.splice(i, 1);
+        if (currentIdx >= images.length) currentIdx = images.length - 1;
+        renderGrid();
+        if (currentIdx >= 0) selectImage(currentIdx);
+        else document.getElementById('preview-section').classList.remove('active');
+    }
+    
+    function requestRender() {
+        if (renderPending) return;
+        renderPending = true;
+        requestAnimationFrame(doRender);
+    }
+    
+    function doRender() {
+        renderPending = false;
+        if (currentIdx < 0 || !images[currentIdx]) return;
+        
+        const im = images[currentIdx];
+        const canvas = document.getElementById('preview-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let sx=0, sy=0, sw=im.img.width, sh=im.img.height;
+        if (cropRatio) {
+            const [cw, ch] = cropRatio.split(':').map(Number);
+            const r = cw/ch;
+            if (sw/sh > r) { sw=sh*r; sx=(im.img.width-sw)/2; }
+            else { sh=sw/r; sy=(im.img.height-sh)/2; }
+        }
+        
+        canvas.width = sw;
+        canvas.height = sh;
+        
+        const s = im.settings;
+        ctx.filter = `brightness(${100+s.brightness}%) contrast(${100+s.contrast}%) saturate(${100+s.saturation}%) blur(${s.blur}px)`;
+        ctx.drawImage(im.img, sx, sy, sw, sh, 0, 0, sw, sh);
+        ctx.filter = 'none';
+        
+        // 水印DOM层（用百分比定位，这样CSS缩放后位置仍然正确）
+        const overlay = document.getElementById('watermark-overlay');
+        overlay.innerHTML = '';
+        
+        watermarks.forEach(wm => {
+            const pos = getWmPercentPos(wm.id);
+            const size = getWmSize(wm.id);
+            const opacity = getWmOpacity(wm.id);
+            
+            const div = document.createElement('div');
+            div.className = 'watermark-item-drag' + (selectedWmId === wm.id ? ' selected' : '');
+            div.style.cssText = `left:${pos.xPct}%;top:${pos.yPct}%;width:${size}%;opacity:${opacity/100}`;
+            div.innerHTML = `<img src="${wm.img.src}">`;
+            div.addEventListener('mousedown', e => startDrag(e, wm.id));
+            overlay.appendChild(div);
+        });
+    }
+    
+    let dragState = null;
+    function startDrag(e, wmId) {
+        e.preventDefault();
+        selectedWmId = wmId;
+        
+        document.getElementById('wm-size').value = getWmSize(wmId);
+        document.getElementById('wm-size-val').textContent = getWmSize(wmId);
+        document.getElementById('wm-opacity').value = getWmOpacity(wmId);
+        document.getElementById('wm-opacity-val').textContent = getWmOpacity(wmId);
+        document.getElementById('wm-controls').style.display = 'block';
+        renderWmList();
+        
+        const pos = getWmPercentPos(wmId);
+        const wrapper = document.getElementById('preview-wrapper');
+        const rect = wrapper.getBoundingClientRect();
+        
+        // 记录鼠标按下时的位置（用百分比）
+        dragState = {
+            wmId,
+            startX: e.clientX,
+            startY: e.clientY,
+            startPctX: pos.xPct,
+            startPctY: pos.yPct,
+            wrapperW: rect.width,
+            wrapperH: rect.height
+        };
+        document.addEventListener('mousemove', onDrag);
+        document.addEventListener('mouseup', stopDrag);
+        doRender();
+    }
+    
+    function onDrag(e) {
+        if (!dragState) return;
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        // 像素偏移转百分比偏移
+        const dxPct = dx / dragState.wrapperW * 100;
+        const dyPct = dy / dragState.wrapperH * 100;
+        let newX = dragState.startPctX + dxPct;
+        let newY = dragState.startPctY + dyPct;
+        newX = Math.max(0, Math.min(100 - getWmSize(dragState.wmId), newX));
+        newY = Math.max(0, Math.min(100, newY));
+        setWmPercentPos(dragState.wmId, newX, newY);
+        requestRender();
+    }
+    
+    function stopDrag() {
+        dragState = null;
+        document.removeEventListener('mousemove', onDrag);
+        document.removeEventListener('mouseup', stopDrag);
+    }
+    
+    function updateSelectedWm() {
+        if (!selectedWmId) return;
+        wmConfig[selectedWmId] = {
+            size: +document.getElementById('wm-size').value,
+            opacity: +document.getElementById('wm-opacity').value
+        };
+        document.getElementById('wm-size-val').textContent = wmConfig[selectedWmId].size;
+        document.getElementById('wm-opacity-val').textContent = wmConfig[selectedWmId].opacity;
+        requestRender();
+    }
+    
+    ['brightness','contrast','saturation','blur'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+            document.getElementById(id+'-val').textContent = el.value;
+            if (currentIdx >= 0 && images[currentIdx]) {
+                images[currentIdx].settings[id] = +el.value;
+            }
+            requestRender();
+        });
+    });
+    
+    function autoEnhance() {
+        ['brightness','contrast','saturation','blur'].forEach(id => {
+            const val = id === 'brightness' ? 10 : id === 'contrast' ? 15 : id === 'saturation' ? 20 : 0;
+            document.getElementById(id).value = val;
+            document.getElementById(id+'-val').textContent = val;
+            if (currentIdx >= 0 && images[currentIdx]) images[currentIdx].settings[id] = val;
+        });
+        requestRender();
+        toast('已应用一键美化');
+    }
+    
+    function resetFilters() {
+        ['brightness','contrast','saturation','blur'].forEach(id => {
+            document.getElementById(id).value = 0;
+            document.getElementById(id+'-val').textContent = 0;
+            if (currentIdx >= 0 && images[currentIdx]) images[currentIdx].settings[id] = 0;
+        });
+        cropRatio = null;
+        if (currentIdx >= 0 && images[currentIdx]) images[currentIdx].settings.crop = null;
+        document.querySelectorAll('.aspect-btns button').forEach(b=>b.classList.remove('active'));
+        requestRender();
+        toast('已重置');
+    }
+    
+    function setCrop(ratio, btn) {
+        cropRatio = ratio === 'free' ? null : ratio;
+        if (currentIdx >= 0 && images[currentIdx]) images[currentIdx].settings.crop = cropRatio;
+        document.querySelectorAll('.aspect-btns button').forEach(b=>b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        requestRender();
+    }
+    
+    function applyCrop() {
+        if (!cropRatio || currentIdx < 0) return;
+        const im = images[currentIdx];
+        const canvas = document.getElementById('preview-canvas');
+        const newImg = new Image();
+        newImg.onload = () => {
+            im.img = newImg;
+            im.saved = true;
+            im.savedSrc = canvas.toDataURL('image/jpeg', 0.9);
+            cropRatio = null;
+            im.settings.crop = null;
+            document.querySelectorAll('.aspect-btns button').forEach(b=>b.classList.remove('active'));
+            requestRender();
+            renderGrid();
+            toast('裁剪已应用');
+        };
+        newImg.src = canvas.toDataURL('image/jpeg', 0.9);
+    }
+    
+    function saveCurrent() {
+        if (currentIdx < 0) { toast('请先选择图片'); return; }
+        const canvas = getExportCanvas(images[currentIdx]);
+        images[currentIdx].saved = true;
+        images[currentIdx].savedSrc = canvas.toDataURL('image/jpeg', 0.9);
+        renderGrid();
+        toast('当前图片已保存');
+    }
+    
+    function applyFiltersToAll() {
+        if (!images.length) { toast('没有图片'); return; }
+        const settings = getCurrentSettings();
+        images.forEach(im => { im.settings = { ...settings }; });
+        toast(`已应用滤镜到 ${images.length} 张图片`);
+    }
+    
+    function applyWmToAll() {
+        if (!images.length || !watermarks.length) { toast('请先添加水印和图片'); return; }
+        if (currentIdx < 0) { toast('请先选择图片'); return; }
+        const currentIm = images[currentIdx];
+        if (!currentIm.wmPositions) return;
+        images.forEach(im => {
+            im.wmPositions = JSON.parse(JSON.stringify(currentIm.wmPositions));
+        });
+        toast(`已将水印位置应用到 ${images.length} 张图片`);
+    }
+    
+    function loadLogos() {
+        const files = document.getElementById('logo-input').files;
+        Array.from(files).forEach(f => {
+            const r = new FileReader();
+            r.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const wmId = Date.now() + Math.random();
+                    watermarks.push({ id: wmId, img, name: f.name });
+                    wmConfig[wmId] = { size: 30, opacity: 100 };
+                    renderWmList();
+                    requestRender();
+                };
+                img.src = ev.target.result;
+            };
+            r.readAsDataURL(f);
+        });
+        document.getElementById('logo-input').value = '';
+    }
+    
+    function renderWmList() {
+        document.getElementById('watermark-list').innerHTML = watermarks.map(wm => `
+            <div class="wm-item ${selectedWmId===wm.id?'selected':''}" onclick="selectWm(${wm.id})">
+                <img src="${wm.img.src}">
+                <div class="name">${wm.name}</div>
+                <button class="btn btn-danger" onclick="event.stopPropagation();removeWm(${wm.id})" style="width:auto;padding:4px 8px">✕</button>
+            </div>
+        `).join('');
+    }
+    
+    function selectWm(id) {
+        selectedWmId = id;
+        document.getElementById('wm-size').value = getWmSize(id);
+        document.getElementById('wm-size-val').textContent = getWmSize(id);
+        document.getElementById('wm-opacity').value = getWmOpacity(id);
+        document.getElementById('wm-opacity-val').textContent = getWmOpacity(id);
+        document.getElementById('wm-controls').style.display = 'block';
+        renderWmList();
+        doRender();
+    }
+    
+    function removeWm(id) {
+        watermarks = watermarks.filter(w=>w.id!==id);
+        delete wmConfig[id];
+        images.forEach(im => { if (im.wmPositions) delete im.wmPositions[id]; });
+        if (selectedWmId === id) {
+            selectedWmId = null;
+            document.getElementById('wm-controls').style.display = 'none';
+        }
+        renderWmList();
+        requestRender();
+    }
+    
+    function setFormat(fmt, btn) {
+        exportFmt = fmt;
+        document.querySelectorAll('.format-select button').forEach(b=>b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+    }
+    
+    document.getElementById('quality').addEventListener('input', function() {
+        document.getElementById('quality-val').textContent = this.value;
+    });
+    
+    // 导出canvas：用百分比计算位置，确保与预览一致
+    function getExportCanvas(im) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let sx=0, sy=0, sw=im.img.width, sh=im.img.height;
+        const s = im.settings;
+        if (s.crop) {
+            const [cw, ch] = s.crop.split(':').map(Number);
+            const r = cw/ch;
+            if (sw/sh > r) { sw=sh*r; sx=(im.img.width-sw)/2; }
+            else { sh=sw/r; sy=(im.img.height-sh)/2; }
+        }
+        
+        canvas.width = sw;
+        canvas.height = sh;
+        
+        ctx.filter = `brightness(${100+s.brightness}%) contrast(${100+s.contrast}%) saturate(${100+s.saturation}%) blur(${s.blur}px)`;
+        ctx.drawImage(im.img, sx, sy, sw, sh, 0, 0, sw, sh);
+        ctx.filter = 'none';
+        
+        // 水印：用百分比坐标，与预览DOM层完全一致
+        watermarks.forEach(wm => {
+            const pos = im.wmPositions?.[wm.id] ?? { xPct: 5, yPct: 5 };
+            const size = getWmSize(wm.id);
+            const opacity = getWmOpacity(wm.id);
+            
+            // 百分比转像素
+            const dispW = canvas.width * size / 100;
+            const dispH = (wm.img.height / wm.img.width) * dispW;
+            const px = canvas.width * pos.xPct / 100;
+            const py = canvas.height * pos.yPct / 100;
+            
+            ctx.save();
+            ctx.globalAlpha = opacity/100;
+            ctx.drawImage(wm.img, px, py, dispW, dispH);
+            ctx.restore();
+        });
+        
+        return canvas;
+    }
+    
+    function exportCurrent() {
+        if (currentIdx < 0) { toast('请先选择图片'); return; }
+        const canvas = getExportCanvas(images[currentIdx]);
+        downloadCanvas(canvas, images[currentIdx].name);
+        toast('已导出当前图片');
+    }
+    
+    function exportAll() {
+        if (!images.length) { toast('没有图片'); return; }
+        loading(true);
+        let i = 0;
+        function processNext() {
+            if (i >= images.length) {
+                loading(false);
+                toast(`已导出 ${images.length} 张图片`);
+                return;
+            }
+            const canvas = getExportCanvas(images[i]);
+            downloadCanvas(canvas, images[i].name);
+            i++;
+            setTimeout(processNext, 150);
+        }
+        processNext();
+    }
+    
+    function downloadCanvas(canvas, name) {
+        const quality = +document.getElementById('quality').value / 100;
+        const scale = +document.getElementById('scale').value;
+        const mime = exportFmt==='png'?'image/png':exportFmt==='webp'?'image/webp':'image/jpeg';
+        const ext = exportFmt==='png'?'png':exportFmt==='webp'?'webp':'jpg';
+        
+        const exp = document.createElement('canvas');
+        exp.width = canvas.width * scale;
+        exp.height = canvas.height * scale;
+        exp.getContext('2d').drawImage(canvas, 0, 0, exp.width, exp.height);
+        
+        const a = document.createElement('a');
+        a.download = `processed_${name.replace(/\.[^.]+$/,'')}.${ext}`;
+        a.href = exp.toDataURL(mime, quality);
+        a.click();
+    }
+    
+    function updateStats() {
+        document.getElementById('total-count').textContent = images.length;
+        document.getElementById('saved-count').textContent = images.filter(i=>i.saved).length;
+    }
+    
+    function switchTab(tab, btn) {
+        document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-'+tab).classList.add('active');
+    }
+    
+    function loading(show) {
+        document.getElementById('loading').classList.toggle('active', show);
+    }
+    
+    function toast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2000);
+    }
+    </script>
+</body>
+</html>
